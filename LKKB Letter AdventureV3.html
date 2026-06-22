@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta name="x-poe-datastore-behavior" content="local_only">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://code.jquery.com https://unpkg.com https://d3js.org https://threejs.org https://cdn.plot.ly https://stackpath.bootstrapcdn.com https://maps.googleapis.com https://cdn.tailwindcss.com https://ajax.googleapis.com https://kit.fontawesome.com https://cdn.datatables.net https://maxcdn.bootstrapcdn.com https://code.highcharts.com https://tako-static-assets-production.s3.amazonaws.com https://www.youtube.com https://fonts.googleapis.com https://fonts.gstatic.com https://pfst.cf2.poecdn.net https://puc.poecdn.net https://i.imgur.com https://wikimedia.org https://*.icons8.com https://*.giphy.com https://picsum.photos https://images.unsplash.com https://i.ibb.co https://soundimage.org https://i.postimg.cc;">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LKKB Letter Adventure - 字母冒險家</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Comic Sans MS', cursive, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+        .game-container {
+            width: 95%;
+            max-width: 900px;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 10px 50px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+        .header {
+            background: linear-gradient(90deg, #ffd700, #ffed4e);
+            padding: 20px;
+            text-align: center;
+            border-bottom: 5px solid #ff6b6b;
+        }
+        .title {
+            font-size: 32px;
+            color: #333;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+            margin-bottom: 5px;
+        }
+        .subtitle {
+            font-size: 18px;
+            color: #666;
+        }
+        .stats {
+            display: flex;
+            justify-content: space-around;
+            padding: 15px;
+            background: #f0f0f0;
+            border-bottom: 3px solid #ddd;
+        }
+        .stat-item {
+            text-align: center;
+            font-size: 20px;
+            font-weight: bold;
+            color: #333;
+        }
+        .stat-label {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 5px;
+        }
+        .stat-value {
+            font-size: 28px;
+            color: #667eea;
+        }
+        .game-area {
+            height: 400px;
+            background: linear-gradient(180deg, #87ceeb 0%, #98d8e8 100%);
+            position: relative;
+            overflow: hidden;
+        }
+        .character {
+            position: absolute;
+            bottom: 30px;
+            left: 50px;
+            width: 240px;
+            height: auto;
+            transition: transform 0.3s;
+            z-index: 5;
+        }
+        .character.celebrate {
+            animation: jump 0.8s ease-in-out;
+        }
+        .character.wrong {
+            animation: characterShake 0.5s ease-in-out;
+        }
+        @keyframes jump {
+            0%, 100% { transform: translateY(0) rotate(0deg); }
+            25% { transform: translateY(-30px) rotate(-5deg); }
+            50% { transform: translateY(-60px) rotate(0deg); }
+            75% { transform: translateY(-30px) rotate(5deg); }
+        }
+        @keyframes characterShake {
+            0%, 100% { transform: translateX(0); }
+            10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }
+            20%, 40%, 60%, 80% { transform: translateX(5px); }
+        }
+        .speech-bubble {
+            position: absolute;
+            bottom: 280px;
+            left: 50px;
+            background: #fff;
+            border: 3px solid #ffd700;
+            border-radius: 20px;
+            padding: 15px 25px;
+            font-size: 20px;
+            color: #333;
+            font-weight: bold;
+            white-space: nowrap;
+            opacity: 0;
+            transform: scale(0);
+            transition: opacity 0.3s ease-in-out, transform 0.3s ease-in-out;
+            z-index: 10;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            max-width: 300px;
+        }
+        .speech-bubble.show {
+            opacity: 1;
+            transform: scale(1);
+            animation: bubblePop 0.5s ease-out;
+        }
+        @keyframes bubblePop {
+            0% { transform: scale(0); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+        .speech-bubble::after {
+            content: '';
+            position: absolute;
+            bottom: -15px;
+            left: 30px;
+            border: 10px solid transparent;
+            border-top-color: #ffd700;
+        }
+        .word-container {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 56px;
+            font-weight: bold;
+            padding: 20px 40px;
+            background: #ffd700;
+            border: 5px solid #ff6b6b;
+            border-radius: 15px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.3);
+            transition: all 0.3s;
+        }
+        .word-container.correct {
+            animation: explode 0.8s ease-out;
+            box-shadow: 0 0 30px rgba(255, 215, 0, 0.8);
+        }
+        .word-container.wrong {
+            animation: shake 0.4s ease-in-out;
+            background: #ff6b6b;
+            border-color: #ff4757;
+        }
+        @keyframes explode {
+            0% { 
+                transform: translateY(-50%) scale(1) rotate(0deg); 
+                opacity: 1; 
+            }
+            50% { 
+                transform: translateY(-50%) scale(1.5) rotate(180deg); 
+                opacity: 0.8; 
+                box-shadow: 0 0 50px rgba(255, 215, 0, 1);
+            }
+            100% { 
+                transform: translateY(-50%) scale(2.5) rotate(360deg); 
+                opacity: 0; 
+            }
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateY(-50%) translateX(0); }
+            10%, 30%, 50%, 70%, 90% { transform: translateY(-50%) translateX(-8px); }
+            20%, 40%, 60%, 80% { transform: translateY(-50%) translateX(8px); }
+        }
+        .input-area {
+            padding: 30px;
+            background: white;
+            display: flex;
+            gap: 20px;
+            align-items: flex-start;
+            justify-content: center;
+        }
+        .typing-section {
+            flex: 0 1 auto;
+            text-align: center;
+            min-width: 300px;
+        }
+        .input-label {
+            font-size: 24px;
+            color: #333;
+            margin-bottom: 15px;
+        }
+        .word-input {
+            font-family: 'Comic Sans MS', cursive, sans-serif;
+            font-size: 36px;
+            padding: 15px 30px;
+            border: 4px solid #667eea;
+            border-radius: 15px;
+            text-align: center;
+            width: 100%;
+            max-width: 300px;
+            outline: none;
+            transition: all 0.3s;
+        }
+        .word-input:focus {
+            border-color: #ffd700;
+            box-shadow: 0 0 20px rgba(255, 215, 0, 0.5);
+        }
+        .keyboard-guide {
+            flex: 0 1 400px;
+            max-width: 400px;
+        }
+        .keyboard-guide img {
+            width: 100%;
+            height: auto;
+            border-radius: 10px;
+            border: 2px solid #ddd;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .keyboard-guide.hidden {
+            display: none;
+        }
+        .particles {
+            position: absolute;
+            pointer-events: none;
+        }
+        .particle {
+            position: absolute;
+            font-size: 30px;
+            animation: float-up 1.2s ease-out forwards;
+            color: #ffd700;
+        }
+        @keyframes float-up {
+            0% { 
+                transform: translateY(0) scale(1) rotate(0deg); 
+                opacity: 1; 
+            }
+            50% { 
+                transform: translateY(-50px) scale(1.2) rotate(180deg); 
+                opacity: 1; 
+            }
+            100% { 
+                transform: translateY(-120px) scale(0.5) rotate(360deg); 
+                opacity: 0; 
+            }
+        }
+        .instructions-screen, .menu-screen, .level-complete, .home-row-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.9);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+        .instructions-screen {
+            background: rgba(102, 126, 234, 0.95);
+        }
+        .home-row-screen {
+            background: rgba(102, 126, 234, 0.95);
+        }
+        .home-row-image {
+            width: 80%;
+            max-width: 400px;
+            height: auto;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        .home-row-title {
+            font-size: 36px;
+            margin-bottom: 20px;
+            color: #ffd700;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+        .home-row-content {
+            font-size: 20px;
+            line-height: 1.6;
+            margin-bottom: 30px;
+            max-width: 600px;
+        }
+        .home-row-input {
+            font-family: 'Comic Sans MS', cursive, sans-serif;
+            font-size: 48px;
+            padding: 20px 40px;
+            border: 4px solid #667eea;
+            border-radius: 15px;
+            text-align: center;
+            width: 400px;
+            max-width: 80%;
+            outline: none;
+            transition: all 0.3s;
+            text-transform: lowercase;
+        }
+        .home-row-input:focus {
+            border-color: #ffd700;
+            box-shadow: 0 0 20px rgba(255, 215, 0, 0.5);
+        }
+        .home-row-timer {
+            font-size: 24px;
+            color: #ffd700;
+            margin: 10px 0;
+            font-weight: bold;
+        }
+        .home-row-complete {
+            display: none;
+            font-size: 28px;
+            color: #84fab0;
+            margin: 20px 0;
+        }
+        .home-row-button {
+            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%);
+            color: white;
+            font-size: 24px;
+            padding: 15px 40px;
+            border: none;
+            border-radius: 15px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: bold;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            margin-top: 20px;
+        }
+        .home-row-button:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+        }
+        .home-row-button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .instructions-title {
+            font-size: 36px;
+            margin-bottom: 20px;
+            color: #ffd700;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+        .instructions-content {
+            font-size: 20px;
+            line-height: 1.6;
+            margin-bottom: 30px;
+            max-width: 600px;
+            text-align: left;
+        }
+        .instructions-content ol {
+            list-style: none;
+            padding: 0;
+        }
+        .instructions-content li {
+            margin-bottom: 20px;
+            padding: 15px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 10px;
+            border-left: 4px solid #ffd700;
+        }
+        .instructions-content .en {
+            color: #84fab0;
+            font-weight: bold;
+            display: block;
+            margin-bottom: 5px;
+        }
+        .instructions-content .zh {
+            color: #ffd700;
+            font-weight: bold;
+            display: block;
+        }
+        .menu-title {
+            font-size: 48px;
+            margin-bottom: 30px;
+            color: #ffd700;
+            text-shadow: 3px 3px 6px rgba(0,0,0,0.5);
+        }
+        .button {
+            font-family: 'Comic Sans MS', cursive, sans-serif;
+            font-size: 24px;
+            padding: 20px 50px;
+            margin: 10px;
+            border: none;
+            border-radius: 15px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: bold;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+        .button.easy {
+            background: linear-gradient(135deg, #84fab0 0%, #8fd3f4 100%);
+            color: #333;
+        }
+        .button.medium {
+            background: linear-gradient(135deg, #ffd700 0%, #ffed4e 100%);
+            color: #333;
+        }
+        .button.hard {
+            background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+            color: #333;
+        }
+        .button.start {
+            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%);
+            color: white;
+            font-size: 28px;
+            padding: 25px 60px;
+        }
+        .button:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+        }
+        .level-info {
+            font-size: 20px;
+            margin-top: 10px;
+            color: #ddd;
+        }
+        .score-display {
+            font-size: 64px;
+            color: #ffd700;
+            margin: 20px 0;
+            text-shadow: 3px 3px 6px rgba(0,0,0,0.5);
+        }
+        .message {
+            font-size: 28px;
+            margin: 20px 0;
+            color: #84fab0;
+        }
+        .hidden {
+            display: none;
+        }
+        .clouds {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        .cloud {
+            position: absolute;
+            color: white;
+            font-size: 60px;
+            opacity: 0.7;
+            animation: drift 20s linear infinite;
+        }
+        @keyframes drift {
+            0% { transform: translateX(-100px); }
+            100% { transform: translateX(100vw); }
+        }
+        @media (max-width: 768px) {
+            .title { font-size: 24px; }
+            .subtitle { font-size: 14px; }
+            .word-container { font-size: 36px; padding: 15px 25px; }
+            .word-input { font-size: 28px; width: 250px; }
+            .character { width: 160px; left: 30px; }
+            .speech-bubble { 
+                bottom: 220px; 
+                left: 30px; 
+                font-size: 16px; 
+                padding: 10px 15px; 
+                max-width: 250px;
+            }
+            .speech-bubble::after { left: 20px; }
+            .button { font-size: 20px; padding: 15px 35px; }
+            .instructions-content {
+                font-size: 18px;
+            }
+            .instructions-content li {
+                margin-bottom: 15px;
+                padding: 12px;
+            }
+            .input-area {
+                flex-direction: column;
+                align-items: center;
+                gap: 10px;
+            }
+            .typing-section {
+                min-width: auto;
+                width: 100%;
+                max-width: 300px;
+            }
+            .word-input {
+                max-width: 100%;
+            }
+            .keyboard-guide {
+                max-width: 100%;
+                width: 100%;
+                order: 3;
+            }
+            .keyboard-guide img {
+                max-width: 100%;
+            }
+            .home-row-input {
+                font-size: 36px;
+                width: 300px;
+                padding: 15px 30px;
+            }
+            .home-row-image {
+                width: 90%;
+                max-width: 300px;
+            }
+        }
+    </style>
+<script src="https://puc.poecdn.net/authenticated_preview_page/syncedState.bd4eeeb8e8e02052ee92.js"></script></head>
+<body>
+    <audio id="bgMusic" loop preload="auto" volume="0.2">
+        <source src="https://soundimage.org/wp-content/uploads/2014/03/Peaceful-Evening.mp3" type="audio/mpeg">
+    </audio>
+    <div class="game-container">
+        <div class="home-row-screen" id="homeRowScreen">
+            <img src="https://i.postimg.cc/bJ2NH1VD/Image01.jpg" alt="Home Row Guide" class="home-row-image">
+            <div class="home-row-title">⌨️ Home Row Warm-up / 基準鍵熱身 ⌨️</div>
+            <div class="home-row-content">
+                <p>Use your home row keys (left: a s d f, right: j k l ;) to type: <strong>asdfjkl</strong></p>
+                <p>使用基準鍵輸入：<strong>asdfjkl</strong>（左手：a s d f，右手：j k l）</p>
+            </div>
+            <input type="text" class="home-row-input" id="homeRowInput" placeholder="Start typing asdfjkl..." autocomplete="off" maxlength="7">
+            <div class="home-row-timer" id="homeRowTimer">Time: 0.00s</div>
+            <div class="home-row-complete" id="homeRowComplete">
+                Great! Completed in <span id="completionTime">0.00s</span>! / 太棒了！完成時間：<span id="completionTimeZh">0.00s</span>！
+            </div>
+            <button class="home-row-button" id="proceedButton" onclick="proceedToInstructions()" disabled>Enter Game / 進入遊戲</button>
+        </div>
+        <div class="instructions-screen hidden" id="instructionsScreen">
+            <div class="instructions-title">🎮 How to Play / 玩法說明 🎮</div>
+            <div class="instructions-content">
+                <ol>
+                    <li>
+                        <span class="en">1. You have 2 minutes to score as many points as you can!</span>
+                        <span class="zh">1. 你有2分鐘的時間，盡可能獲得高分！</span>
+                    </li>
+                    <li>
+                        <span class="en">2. Choose a level to start. Words will fly from right to left.</span>
+                        <span class="zh">2. 選擇難度開始，單詞會從右邊飛向左邊。</span>
+                    </li>
+                    <li>
+                        <span class="en">3. Type the word in the input box before it reaches the character.</span>
+                        <span class="zh">3. 在單詞到達角色前，在輸入框中打字。</span>
+                    </li>
+                    <li>
+                        <span class="en">4. Each correct word gives you points.</span>
+                        <span class="zh">4. 每個正確的單詞都會加分。</span>
+                    </li>
+                    <li>
+                        <span class="en">5. Complete the word target or survive for 2 minutes to win! Good luck!</span>
+                        <span class="zh">5. 完成單詞目標或堅持2分鐘獲勝！加油！</span>
+                    </li>
+                </ol>
+            </div>
+            <button class="button start" onclick="showMenu()">
+                Start Adventure! 開始冒險！
+            </button>
+        </div>
+        <div class="menu-screen hidden" id="menuScreen">
+            <div class="menu-title">🌟 LKKB Letter Adventure 字母冒險家 🌟</div>
+            <button class="button easy" onclick="startGame('easy')">
+                Easy 簡單
+                <div class="level-info">1 Letter | 慢速</div>
+            </button>
+            <button class="button medium" onclick="startGame('medium')">
+                Medium 中等
+                <div class="level-info">Lowercase Words | 中速</div>
+            </button>
+            <button class="button hard" onclick="startGame('hard')">
+                Hard 困難
+                <div class="level-info">Capitalized Words | 快速</div>
+            </button>
+        </div>
+        <div class="level-complete hidden" id="levelComplete">
+            <div class="menu-title">🎉 Amazing! 太棒了! 🎉</div>
+            <div class="message">You are a LKKB Letter Adventure Hero!</div>
+            <div class="message">你是字母冒險家英雄!</div>
+            <div class="score-display" id="finalScore">0</div>
+            <button class="button medium" onclick="backToMenu()">
+                Play Again 再玩一次
+            </button>
+        </div>
+        <div class="header">
+            <div class="title">🌟 LKKB Letter Adventure 字母冒險家 🌟</div>
+            <div class="subtitle">Type the word! 輸入單詞!</div>
+        </div>
+        <div class="stats">
+            <div class="stat-item">
+                <div class="stat-label">Score 分數</div>
+                <div class="stat-value" id="score">0</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-label">Words 單詞</div>
+                <div class="stat-value" id="wordCount">0/10</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-label">Time 時間</div>
+                <div class="stat-value" id="timer">120</div>
+            </div>
+        </div>
+        <div class="game-area" id="gameArea">
+            <div class="clouds">
+                <div class="cloud" style="top: 20%; animation-delay: 0s;">☁️</div>
+                <div class="cloud" style="top: 60%; animation-delay: 5s;">☁️</div>
+                <div class="cloud" style="top: 40%; animation-delay: 10s;">☁️</div>
+            </div>
+            <img src="https://i.ibb.co/Q39swJGk/image.png" alt="LKKB Character" class="character" id="character">
+            <div class="speech-bubble" id="speechBubble"></div>
+            <div class="word-container" id="wordContainer" style="right: -300px;">
+                <span id="displayWord">START</span>
+            </div>
+            <div class="particles" id="particles"></div>
+        </div>
+        <div class="input-area">
+            <div class="typing-section">
+                <div class="input-label">Type here 在這裡輸入:</div>
+                <input type="text" class="word-input" id="wordInput" placeholder="Type..." autocomplete="off">
+            </div>
+            <div id="keyboardGuide" class="keyboard-guide hidden">
+                <img src="https://i.postimg.cc/bJ2NH1VD/Image01.jpg" alt="Keyboard Typing Guide">
+            </div>
+        </div>
+    </div>
+    <script>
+        // Word database
+        const wordDatabase = {
+            easy: [
+                { word: 'a', display: 'a' }, { word: 'b', display: 'b' }, { word: 'c', display: 'c' },
+                { word: 'd', display: 'd' }, { word: 'e', display: 'e' }, { word: 'f', display: 'f' },
+                { word: 'g', display: 'g' }, { word: 'h', display: 'h' }, { word: 'i', display: 'i' },
+                { word: 'j', display: 'j' }, { word: 'k', display: 'k' }, { word: 'l', display: 'l' },
+                { word: 'm', display: 'm' }, { word: 'n', display: 'n' }, { word: 'o', display: 'o' },
+                { word: 'p', display: 'p' }, { word: 'q', display: 'q' }, { word: 'r', display: 'r' },
+                { word: 's', display: 's' }, { word: 't', display: 't' }, { word: 'u', display: 'u' },
+                { word: 'v', display: 'v' }, { word: 'w', display: 'w' }, { word: 'x', display: 'x' },
+                { word: 'y', display: 'y' }, { word: 'z', display: 'z' }
+            ],
+            medium: [
+                { word: 'book', display: 'book' }, { word: 'tree', display: 'tree' },
+                { word: 'fish', display: 'fish' }, { word: 'bird', display: 'bird' },
+                { word: 'moon', display: 'moon' }, { word: 'star', display: 'star' },
+                { word: 'door', display: 'door' }, { word: 'frog', display: 'frog' },
+                { word: 'duck', display: 'duck' }, { word: 'ball', display: 'ball' }
+            ],
+            hard: [
+                { word: 'Apple', display: 'Apple' }, { word: 'House', display: 'House' },
+                { word: 'Tiger', display: 'Tiger' }, { word: 'Water', display: 'Water' },
+                { word: 'Cloud', display: 'Cloud' }, { word: 'Plant', display: 'Plant' },
+                { word: 'Chair', display: 'Chair' }, { word: 'Happy', display: 'Happy' },
+                { word: 'Smile', display: 'Smile' }, { word: 'Ocean', display: 'Ocean' }
+            ]
+        };
+        // Positive messages
+        const positiveMessages = [
+            "Great job! / 做得好！", "Awesome! / 太棒了！", "You're a star! / 你是星星！",
+            "Keep it up! / 繼續加油！", "Well done! / 做得漂亮！", "Fantastic! / 太精彩了！",
+            "Super! / 超棒！", "Yes! / 對了！", "Brilliant! / 聰明！", "Excellent! / 優秀！"
+        ];
+        // Game state
+        let currentLevel = 'easy';
+        let currentWord = null;
+        let score = 0;
+        let correctCount = 0;
+        let totalWordsToComplete = 10;
+        let timeLeft = 120;
+        let wordPosition = -300;
+        let animationId = null;
+        let timerInterval = null;
+        let isPaused = false;
+        let wordSpeed = 1;
+        let pointsPerWord = 10;
+        let spawnCount = 0;
+        let currentSequence = [];
+
+        // Home row warm-up state
+        let homeRowInput = '';
+        let homeRowStartTime = null;
+        let homeRowTimerInterval = null;
+        const targetSequence = 'asdfjkl';
+
+        // DOM elements
+        const homeRowScreen = document.getElementById('homeRowScreen');
+        const instructionsScreen = document.getElementById('instructionsScreen');
+        const menuScreen = document.getElementById('menuScreen');
+        const levelComplete = document.getElementById('levelComplete');
+        const gameArea = document.getElementById('gameArea');
+        const wordContainer = document.getElementById('wordContainer');
+        const displayWord = document.getElementById('displayWord');
+        const wordInput = document.getElementById('wordInput');
+        const scoreDisplay = document.getElementById('score');
+        const wordCountDisplay = document.getElementById('wordCount');
+        const timerDisplay = document.getElementById('timer');
+        const character = document.getElementById('character');
+        const particles = document.getElementById('particles');
+        const finalScore = document.getElementById('finalScore');
+        const speechBubble = document.getElementById('speechBubble');
+        const bgMusic = document.getElementById('bgMusic');
+        const keyboardGuide = document.getElementById('keyboardGuide');
+        const homeRowInputEl = document.getElementById('homeRowInput');
+        const homeRowTimerEl = document.getElementById('homeRowTimer');
+        const homeRowCompleteEl = document.getElementById('homeRowComplete');
+        const completionTimeEl = document.getElementById('completionTime');
+        const completionTimeZhEl = document.getElementById('completionTimeZh');
+        const proceedButton = document.getElementById('proceedButton');
+        
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playSound(frequency, duration, type = 'sine') {
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            oscillator.frequency.value = frequency;
+            oscillator.type = type;
+            gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + duration);
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + duration);
+        }
+
+        function playCorrectSound() {
+            playSound(523.25, 0.1);
+            setTimeout(() => playSound(659.25, 0.1), 100);
+            setTimeout(() => playSound(783.99, 0.2), 200);
+        }
+
+        function playWrongSound() {
+            playSound(200, 0.2, 'square');
+        }
+
+        function showSpeechMessage() {
+            const msg = positiveMessages[Math.floor(Math.random() * positiveMessages.length)];
+            speechBubble.innerHTML = msg;
+            speechBubble.classList.add('show');
+            setTimeout(() => {
+                speechBubble.classList.remove('show');
+            }, 1500);
+        }
+
+        // Home row warm-up functions
+        function startHomeRowTimer() {
+            if (homeRowTimerInterval) clearInterval(homeRowTimerInterval);
+            homeRowStartTime = Date.now();
+            homeRowTimerInterval = setInterval(() => {
+                if (homeRowStartTime) {
+                    const elapsed = (Date.now() - homeRowStartTime) / 1000;
+                    homeRowTimerEl.textContent = `Time: ${elapsed.toFixed(2)}s`;
+                }
+            }, 10);
+        }
+
+        function handleHomeRowInput(e) {
+            const input = e.target.value.toLowerCase();
+            if (input.length === 1 && input === 'a' && !homeRowStartTime) {
+                startHomeRowTimer();
+            }
+            homeRowInput = input;
+            if (homeRowInput === targetSequence) {
+                clearInterval(homeRowTimerInterval);
+                const elapsed = (Date.now() - homeRowStartTime) / 1000;
+                completionTimeEl.textContent = `${elapsed.toFixed(2)}s`;
+                completionTimeZhEl.textContent = `${elapsed.toFixed(2)}秒`;
+                homeRowCompleteEl.style.display = 'block';
+                proceedButton.disabled = false;
+                playCorrectSound();
+            } else if (homeRowInput.length > targetSequence.length || !targetSequence.startsWith(homeRowInput)) {
+                // Reset if wrong
+                e.target.value = homeRowInput.substring(0, homeRowInput.length - 1);
+                playWrongSound();
+            }
+        }
+
+        function proceedToInstructions() {
+            homeRowScreen.classList.add('hidden');
+            instructionsScreen.classList.remove('hidden');
+            bgMusic.play().catch(() => {});
+        }
+
+        function showMenu() {
+            instructionsScreen.classList.add('hidden');
+            menuScreen.classList.remove('hidden');
+        }
+
+        function startGame(level) {
+            currentLevel = level;
+            score = 0;
+            correctCount = 0;
+            spawnCount = 0;
+            timeLeft = 120;
+            currentSequence = [];
+            
+            if (level === 'easy') {
+                wordSpeed = 1;
+                totalWordsToComplete = 20;
+                pointsPerWord = 5;
+                keyboardGuide.classList.remove('hidden');
+                // Generate sequence for easy
+                const homeRowLetters = ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l'];
+                currentSequence = homeRowLetters.sort(() => Math.random() - 0.5).map(l => ({ word: l, display: l }));
+                for (let i = 0; i < 11; i++) {
+                    const randChar = String.fromCharCode(97 + Math.floor(Math.random() * 26));
+                    currentSequence.push({ word: randChar, display: randChar });
+                }
+            } else if (level === 'medium') {
+                wordSpeed = 1.5;
+                totalWordsToComplete = 10;
+                pointsPerWord = 10;
+                keyboardGuide.classList.add('hidden');
+            } else {
+                wordSpeed = 2;
+                totalWordsToComplete = 10;
+                pointsPerWord = 10;
+                keyboardGuide.classList.add('hidden');
+            }
+            
+            menuScreen.classList.add('hidden');
+            updateUI();
+            startOverallTimer();
+            nextWord();
+        }
+
+        function nextWord() {
+            if (currentLevel === 'easy') {
+                if (spawnCount >= totalWordsToComplete) {
+                    endLevel();
+                    return;
+                }
+                currentWord = currentSequence[spawnCount];
+                spawnCount++;
+            } else {
+                if (correctCount >= totalWordsToComplete) {
+                    endLevel();
+                    return;
+                }
+                const words = wordDatabase[currentLevel];
+                const randomIndex = Math.floor(Math.random() * words.length);
+                currentWord = words[randomIndex];
+            }
+            
+            displayWord.textContent = currentWord.display;
+            wordInput.value = '';
+            wordInput.focus();
+            
+            wordPosition = gameArea.offsetWidth;
+            wordContainer.style.right = -wordContainer.offsetWidth + 'px';
+            isPaused = false;
+            
+            startWordAnimation();
+        }
+
+        function startWordAnimation() {
+            if (animationId) cancelAnimationFrame(animationId);
+            const characterHitbox = character.offsetLeft + character.offsetWidth - 20;
+
+            function animate() {
+                if (!isPaused) {
+                    wordPosition -= wordSpeed;
+                    wordContainer.style.right = (gameArea.offsetWidth - wordPosition - wordContainer.offsetWidth) + 'px';
+
+                    if (wordPosition < characterHitbox) {
+                        playWrongSound();
+                        character.classList.add('wrong');
+                        setTimeout(() => {
+                            character.classList.remove('wrong');
+                            nextWord();
+                        }, 500);
+                        return;
+                    }
+                }
+                animationId = requestAnimationFrame(animate);
+            }
+            animate();
+        }
+        
+        function startOverallTimer() {
+            if (timerInterval) clearInterval(timerInterval);
+            
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                timerDisplay.textContent = timeLeft;
+                
+                if (timeLeft <= 0) {
+                    timeLeft = 0;
+                    timerDisplay.textContent = timeLeft;
+                    endLevel();
+                }
+            }, 1000);
+        }
+
+        function checkWord(e) {
+            const input = e.target.value;
+            
+            if (!currentWord) return;
+
+            if (input === currentWord.word) {
+                handleCorrectWord();
+            } else if (currentWord.word.startsWith(input)) {
+                isPaused = true;
+            } else {
+                isPaused = false;
+            }
+        }
+
+        function handleCorrectWord() {
+            cancelAnimationFrame(animationId);
+            isPaused = true;
+            
+            playCorrectSound();
+            
+            score += pointsPerWord;
+            correctCount++;
+            updateUI();
+            
+            wordContainer.classList.add('correct');
+            character.classList.add('celebrate');
+            createParticles();
+            showSpeechMessage();
+            
+            setTimeout(() => {
+                wordContainer.classList.remove('correct');
+                character.classList.remove('celebrate');
+                nextWord();
+            }, 800);
+        }
+
+        function createParticles() {
+            const emojis = ['⭐', '✨', '🌟', '💫', '🎉', '🎊', '❤️'];
+            for (let i = 0; i < 12; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                particle.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+                const wordRect = wordContainer.getBoundingClientRect();
+                const gameRect = gameArea.getBoundingClientRect();
+                particle.style.left = (wordRect.left - gameRect.left + Math.random() * wordRect.width) + 'px';
+                particle.style.top = (wordRect.top - gameRect.top + Math.random() * wordRect.height) + 'px';
+                particle.style.animationDelay = Math.random() * 0.3 + 's';
+                particles.appendChild(particle);
+                
+                setTimeout(() => particle.remove(), 1200);
+            }
+        }
+
+        function endLevel() {
+            clearInterval(timerInterval);
+            cancelAnimationFrame(animationId);
+            wordInput.disabled = true;
+            keyboardGuide.classList.add('hidden');
+            
+            finalScore.textContent = score;
+            levelComplete.classList.remove('hidden');
+            
+            playCorrectSound();
+            setTimeout(() => playCorrectSound(), 300);
+        }
+
+        function backToMenu() {
+            levelComplete.classList.add('hidden');
+            homeRowScreen.classList.remove('hidden');
+            homeRowInputEl.value = '';
+            homeRowInput = '';
+            homeRowStartTime = null;
+            clearInterval(homeRowTimerInterval);
+            homeRowTimerEl.textContent = 'Time: 0.00s';
+            homeRowCompleteEl.style.display = 'none';
+            proceedButton.disabled = true;
+            wordInput.disabled = false;
+            keyboardGuide.classList.add('hidden');
+        }
+
+        function updateUI() {
+            scoreDisplay.textContent = score;
+            wordCountDisplay.textContent = `${correctCount}/${totalWordsToComplete}`;
+            timerDisplay.textContent = timeLeft;
+        }
+
+        // Event listeners
+        homeRowInputEl.addEventListener('input', handleHomeRowInput);
+        wordInput.addEventListener('input', checkWord);
+        wordInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') e.preventDefault();
+        });
+        document.addEventListener('click', () => {
+            if (audioContext.state === 'suspended') audioContext.resume();
+            bgMusic.play().catch(() => {});
+        }, { once: true });
+    </script>
+</body>
+</html>
